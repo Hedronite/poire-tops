@@ -40,11 +40,12 @@ This document follows [POIRE-TOPS](../POIRE-TOPS.md): diagnosis, prognosis, cure
 
 The exemplars live at `poire/ts/` in `Hedronite/web-tops`, a package (`poire-ts`) with its own `web-tops.yaml`, lock and tools, gated from its own directory. They sit on the branch `poire/ts-exemplars` with the kit patch below; the PR is the Web-TOPS PM's (§4.3).
 
-Putting them there needed three fixes to the kit, which the branch carries as a separate commit:
+Putting them there needed fixes to the kit, which the branch carries in commits of their own:
 
 1. Web-TOPS recognised a project that gates itself only under `examples/<name>/`. Anywhere else, the kit's own root gate claims its files: W-04 refuses its fixtures, and the root's mutation diff takes in its sources. The rule now holds for `poire/<name>/` too, in the code (`src/diff/examples.ts`) and in the spec text (§6.4, §6.5, §17).
 2. Mutation on the diff could not run in a subdirectory project: `git diff` without `--relative` gave paths from the top of the repository, and the run failed with "could not run poire/ts/src/anomalies.test.ts to find the functions it covers". The diff now runs with `--relative`, and merge-base reads use `<ref>:./<path>`. The node-service example never met this, because it runs no mutation.
 3. Mutation on the diff ignored the coverage scope that mutation of the whole project already applied, so a changed `vitest.config.ts` was mutated and every mutant counted as `NoCoverage`. `fromDiff` now filters by the same scope. The kit's own PR changes its root `vitest.config.ts`, so its own gate would have tripped on this.
+4. The law-diff job installed the packages of `examples/<name>` but not `poire/<name>`, so it could not read `poire/ts`'s ESLint or tsconfig, and called three surfaces weakened because they were unreadable. It now installs both.
 
 Counter-examples live in `fixtures/lint/`, the data tree Web-TOPS reserves for code that breaks rules on purpose (§17: no ignore entry or tsconfig `exclude` can hide a file from a tool; only `fixtures/` and `probes/` are data). The lint proof in `src/lintproof.test.ts` judges them two ways. ESLint, under the kit's own preset, must report each `// want <rule>` marker and nothing unmarked. The TypeScript compiler, under the kit's strict tsconfig, must report each `// want TS<code>` marker and nothing unmarked. A marker written `// want-below` names the next line, for constructs where Prettier would move an end-of-line comment.
 
@@ -59,9 +60,9 @@ webtops gate --max-tier 1        ts-library, enforce: hard        gate passed (e
   hygiene    pass   eslint (the kit preset), prettier, tsc, dependency-cruiser, publint,
                     attw (esm-only), secretlint, audit, knip, the tool lock
   tests      pass   vitest, shuffled: 28 tests, 4 of them fast-check properties or lint proofs
-  coverage   pass   100% of 97 lines in 5 files (floor 85)
-  crap       pass   16 functions; highest 4.00 (slowSamples), cap 4
-  mutation   pass   84 killed, 0 survived, 0 no-coverage (88 compile errors and 3 runtime
+  coverage   pass   100% of 99 lines in 5 files (floor 85)
+  crap       pass   17 functions; highest 4.00 (slowSamples), cap 4
+  mutation   pass   83 killed, 0 survived, 0 no-coverage (93 compile errors and 3 runtime
                     errors excluded: mutants the type checker or the runtime refused)
   laws       pass   22 of 22 judged (ts-library)
 ```
@@ -73,7 +74,8 @@ The laws layer judges 22 laws for the class. Six stay `not-evaluated` with their
 1. **An `any` that `tsc` and the tests both passed.** `for await (const chunk of response.body ?? [])` gave every chunk the type `any`, because `undici-types`, the types of Node's own `fetch`, declare `Response.body` as `ReadableStream` with no element type. `restrict-plus-operands`, `no-unsafe-member-access` and `no-unsafe-argument` refused it (W-01, W-06). The cure is TS-02 (§3.1).
 2. **Five mutants that survived 100% coverage.** The id regex's `^` and `$` could each be dropped; the brand's name could be emptied; the issue-path separator could change; the decoder's final flush could be deleted; and `error.name === "AbortError"` could become `true`. Each now has a test, or was removed: a brand name that exists only in the type is now a type parameter, with no runtime string to mutate.
 3. **Four laws refused the first draft.** W-04 refused the fixtures until they moved into the data tree. W-41 refused eight tools missing from the lock. W-48 asked for two tools the kit's own layers run. `require-await` refused a test helper that had no reason to be `async`.
-4. **The kit could not gate the package at all** until the three fixes in §0.2.
+4. **The kit could not gate the package at all** until the fixes in §0.2.
+5. **The kit's own gate then judged the kit patch, and found more.** Its mutation run took in `glob.ts`, because the new `fromDiff` test runs `matchesGlob`, and 15 mutants survived there that the kit's tests had never killed: ten now have tests, and five are equivalent and recorded in the survivor ledger with the reason. law-diff found the package linting with ESLint's `complexity` off where the root holds every file to 4, and three functions were split along a real step to meet it (`classify` gained `tenantOf`). What remains in law-diff is deliberate: the root's dependency-cruiser exclude and knip ignore now name `poire/`, as they name `examples/`, and a maintainer's `protocol-change` label is what excuses that.
 
 ## 1. Diagnosis
 
@@ -200,13 +202,13 @@ The counter-example casts `JSON.parse` to the type it hopes for. `consistent-typ
 
 ```ts
 export async function readLimited(
-  body: AsyncIterable<unknown> | Iterable<unknown>,
+  body: AsyncIterable<unknown> | Iterable<unknown> | null,
   maxBytes: number,
 ): Promise<string | undefined> {
   const decoder = new TextDecoder();
   const parts: string[] = [];
   let size = 0;
-  for await (const chunk of body) {
+  for await (const chunk of body ?? []) {
     const bytes = asBytes(chunk);
     size += bytes.byteLength;
     if (size > maxBytes) {
@@ -430,7 +432,7 @@ export const NEXT_ACTION = {
 
 ### 3.3 Elegant
 
-**TS-17 arrow code.** The CRAP cap for `ts-library` is 4, which allows three decisions per function at full coverage. The package meets it without a single split made for the metric: the highest score is `slowSamples`, at exactly 4. Where a function would have had five decisions, the fix was a real name for a real step (`classify`), not `slowSamples_part_2`.
+**TS-17 arrow code.** The CRAP cap for `ts-library` is 4, which allows three decisions per function at full coverage, and the kit's ESLint holds `complexity` to 4 as well, counting `??` where CRAP discounts it. The package meets both without a split made for the metric: the highest CRAP is `slowSamples`, at exactly 4. Where a function had five decisions, the fix was a real name for a real step (`classify`, then `tenantOf`, "the tenant of a row that can be judged"), not `slowSamples_part_2`.
 
 **TS-18 barrel files.** The package has no `index.ts`. `package.json` exports each module by subpath, so a caller loads only what it imports.
 
@@ -517,8 +519,8 @@ Every `Sample` is built with all three keys, `errorCode` included when it is `un
 
 ```ts
 function classify(row: RawSample, thresholdMs: number): Sample | "invalid" | "fast" {
-  const tenant = row.tenant ?? "";
-  if (tenant === "" || !Number.isFinite(row.ms)) {
+  const tenant = tenantOf(row);
+  if (tenant === undefined) {
     return "invalid";
   }
   return row.ms < thresholdMs
@@ -609,12 +611,13 @@ The triggers in §4.1 key on tokens in the diff, as Rust-POIRE's and Go-POIRE's 
 
 To the Web-TOPS PM, with the PR:
 
-1. **The kit patch in §0.2**, as its own commit: `poire/<name>` gates itself as `examples/<name>` does; the diff runs with `--relative`; mutation on the diff is held to the coverage scope. It changes protocol wording in §6.4, §6.5 and §17, so it may want the `protocol-change` label.
-2. **`webtops init --class ts-library` writes CRAP, mutation and laws off**, "until M2" and "until M3", though both have landed and the kit runs all three on itself. The profile `profiles/ts-library.yaml` still carries the milestone reasons.
-3. **W-12 names `no-await-in-loop`, and the base preset does not enable it.** The gate reports this honestly (`no-await-in-loop is not enabled for any file the project lints`). Candidate: enable it, with the acknowledgement path W-12 already defines.
-4. **Candidate rules proven live here:** `method-signature-style` (TS-10). Conditions with no rule yet: fetch without a signal (TS-08), unbounded body reads (TS-21), accumulator spreads in `reduce` (TS-22).
-5. **`undici-types` declares `Response.body` as `ReadableStream<any>`.** W-01 catches its use; a note in the kit's guidance would save every adopter the same discovery.
-6. **The two-level `extends` chain `init` writes** (`tsconfig.json` to `tsconfig.strict.json` to the preset) is followed by Vite when a parent project references the package. Extending the preset directly, as `examples/node-service` does, avoids a resolution failure when the package is not installed.
+1. **The kit patch in §0.2**, in commits of its own: `poire/<name>` gates itself as `examples/<name>` does; the diff runs with `--relative`; mutation on the diff is held to the coverage scope; law-diff installs `poire/<name>`. It changes protocol wording in §6.4, §6.5 and §17, and law-diff reports two deliberate weakenings (dependency-cruiser's exclude and knip's ignore name `poire/`), so it needs the `protocol-change` label from a maintainer.
+2. **`glob.ts` had 15 mutants its tests never killed,** found when this PR's test first ran it under the diff gate. Ten are killed here; five are equivalent and in the ledger.
+3. **`webtops init --class ts-library` writes CRAP, mutation and laws off**, "until M2" and "until M3", though both have landed and the kit runs all three on itself. The profile `profiles/ts-library.yaml` still carries the milestone reasons.
+4. **W-12 names `no-await-in-loop`, and the base preset does not enable it.** The gate reports this honestly (`no-await-in-loop is not enabled for any file the project lints`). Candidate: enable it, with the acknowledgement path W-12 already defines.
+5. **Candidate rules proven live here:** `method-signature-style` (TS-10). Conditions with no rule yet: fetch without a signal (TS-08), unbounded body reads (TS-21), accumulator spreads in `reduce` (TS-22).
+6. **`undici-types` declares `Response.body` as `ReadableStream<any>`.** W-01 catches its use; a note in the kit's guidance would save every adopter the same discovery.
+7. **The two-level `extends` chain `init` writes** (`tsconfig.json` to `tsconfig.strict.json` to the preset) is followed by Vite when a parent project references the package. Extending the preset directly, as `examples/node-service` does, avoids a resolution failure when the package is not installed.
 
 ## 5. Appendix
 
@@ -625,7 +628,7 @@ To the Web-TOPS PM, with the PR:
 | `src/order.ts` | TS-01, TS-04, TS-05, TS-12, TS-14 |
 | `src/http.ts` | TS-01, TS-02, TS-06, TS-08, TS-21 |
 | `src/pool.ts` | TS-07, TS-20, TS-24 |
-| `src/anomalies.ts` | TS-22, TS-25, TS-26 |
+| `src/anomalies.ts` | TS-17, TS-22, TS-25, TS-26 |
 | `src/result.ts` | TS-06 |
 | `fixtures/lint/counter.ts` | TS-01, TS-03, TS-05, TS-06, TS-07, TS-10, TS-13, TS-24 |
 | `fixtures/lint/erasable.ts` | TS-03, TS-12 |
