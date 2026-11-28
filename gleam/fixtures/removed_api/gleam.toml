@@ -1,0 +1,8 @@
+name = "removed_api"
+version = "0.2.0"
+description = "APIs gleam_stdlib 1.x removed, as agents still write them. Built by tools/lintproof.py, which requires each error."
+gleam = ">= 1.19.0"
+target = "erlang"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"

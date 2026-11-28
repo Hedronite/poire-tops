@@ -6,7 +6,7 @@ status: draft
 version: 0.1.1
 domain: foundry
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-11-28"
 owner: "Hedronite"
 author: "Claude Code, at the owner's direction, 2026-11-27"
 acceptance: human
@@ -197,5 +197,6 @@ Still open:
 2. Whether POIRE-TOPS enters Datum Habitus through its publishing review once Rust-POIRE 0.2 has tested the frame.
 3. A machine form for the condition record, as Nickel contracts beside `goal-pack`, once the Rust catalog settles.
 4. Each kit PM's agreement to carry its exemplar crate: the added dependencies, CI time and lockfile lines are theirs to accept.
+5. Where Gleam's exemplars live while there is no Gleam-TOPS. Gleam-POIRE 0.2 puts them in the hub, under `gleam/`, gated by a workflow of their own, to move to `poire/gleam/` when the kit exists (Gleam-POIRE 0.2, §0.2). This awaits a ruling.
 
 Draft 0.1.0 filed 2026-11-27 by Claude Code for the owner's acceptance; 0.1.1 the same day records the owner's rulings on the name, the ids, the exemplar home and the hub repository. Read §3 and §8 before writing any 0.2.

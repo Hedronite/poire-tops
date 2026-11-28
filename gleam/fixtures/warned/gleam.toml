@@ -1,0 +1,8 @@
+name = "warned"
+version = "0.2.0"
+description = "Counter-examples the Gleam compiler warns about. Built by tools/lintproof.py."
+gleam = ">= 1.19.0"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"
+poire_core = { path = "../../core" }

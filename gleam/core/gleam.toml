@@ -1,0 +1,12 @@
+name = "poire_core"
+version = "0.2.0"
+description = "Gleam-POIRE 0.2 exemplars: the part that runs on both targets"
+repository = { type = "github", user = "Hedronite", repo = "poire-tops", path = "gleam/core" }
+gleam = ">= 1.19.0"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"
+gleam_json = ">= 3.1.0 and < 4.0.0"
+
+[dev_dependencies]
+gleeunit = ">= 1.11.0 and < 2.0.0"

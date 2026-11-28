@@ -1,0 +1,11 @@
+name = "silent"
+version = "0.2.0"
+description = "Counter-examples the Gleam compiler accepts without a word. Built by tools/lintproof.py, which requires that it reports nothing."
+gleam = ">= 1.19.0"
+target = "erlang"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"
+gleam_erlang = ">= 1.3.0 and < 2.0.0"
+gleam_otp = ">= 1.3.0 and < 2.0.0"
+gleam_json = ">= 3.1.0 and < 4.0.0"

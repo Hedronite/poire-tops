@@ -1,0 +1,9 @@
+targets = ["erlang", "javascript"]
+
+[run.erlang]
+exit = 0
+contains = "1000000"
+
+[run.javascript]
+exit = 1
+contains = "Maximum call stack size exceeded"
