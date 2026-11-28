@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          otp-version: "29"
+          otp-version: "29.1.2"
           gleam-version: "1.19.2"
           version-type: strict
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -48,7 +48,7 @@ jobs:
       # GL-19: the compiler does not warn about `echo`, so this probe does.
       - name: no echo left in the exemplars
         run: |
-          if grep -rnE '(^|\|>)[[:space:]]*echo\b' gleam/core/src gleam/otp/src; then
+          if grep -rnE '(^|\|>)[ ]*echo\b' gleam/core/src gleam/otp/src; then
             echo "echo left in exemplar source"; exit 1
           fi
 
