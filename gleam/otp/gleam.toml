@@ -1,0 +1,15 @@
+name = "poire_otp"
+version = "0.2.0"
+description = "Gleam-POIRE 0.2 exemplars: processes, supervision and binaries on the BEAM"
+repository = { type = "github", user = "Hedronite", repo = "poire-tops", path = "gleam/otp" }
+gleam = ">= 1.19.0"
+target = "erlang"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"
+gleam_erlang = ">= 1.3.0 and < 2.0.0"
+gleam_otp = ">= 1.3.0 and < 2.0.0"
+poire_core = { path = "../core" }
+
+[dev_dependencies]
+gleeunit = ">= 1.11.0 and < 2.0.0"

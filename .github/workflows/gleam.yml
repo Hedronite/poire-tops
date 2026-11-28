@@ -1,0 +1,56 @@
+# Gleam-POIRE's exemplars and counter-examples. There is no Gleam-TOPS kit
+# yet, so this workflow is their gate: format, a zero-warning build on each
+# target, the tests on each target, the timings, and the lint proof.
+name: gleam
+
+on:
+  pull_request:
+    paths: ["gleam/**", ".github/workflows/gleam.yml"]
+  push:
+    branches: [main]
+    paths: ["gleam/**", ".github/workflows/gleam.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  exemplars:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "29"
+          gleam-version: "1.19.2"
+          version-type: strict
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+
+      - name: core, both targets
+        working-directory: gleam/core
+        run: |
+          gleam format --check src test
+          gleam build --warnings-as-errors --target erlang
+          gleam build --warnings-as-errors --target javascript
+          gleam test --target erlang
+          gleam test --target javascript --runtime nodejs
+
+      - name: otp, Erlang
+        working-directory: gleam/otp
+        run: |
+          gleam format --check src test dev
+          gleam build --warnings-as-errors
+          gleam test
+          gleam run -m poire_otp/bench
+
+      # GL-19: the compiler does not warn about `echo`, so this probe does.
+      - name: no echo left in the exemplars
+        run: |
+          if grep -rnE '(^|\|>)[[:space:]]*echo\b' gleam/core/src gleam/otp/src; then
+            echo "echo left in exemplar source"; exit 1
+          fi
+
+      - name: lint proof
+        run: python3 -I gleam/tools/lintproof.py gleam/fixtures

@@ -1,0 +1,7 @@
+name = "deep_recursion"
+version = "0.2.0"
+description = "Body recursion over a long list, run on both targets by tools/lintproof.py."
+gleam = ">= 1.19.0"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"

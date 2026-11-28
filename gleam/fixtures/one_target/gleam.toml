@@ -1,0 +1,7 @@
+name = "one_target"
+version = "0.2.0"
+description = "A shared module with an Erlang-only external, built for JavaScript. Built by tools/lintproof.py, which requires the error."
+gleam = ">= 1.19.0"
+
+[dependencies]
+gleam_stdlib = ">= 1.2.0 and < 2.0.0"
