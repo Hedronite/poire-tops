@@ -47,7 +47,7 @@ This document follows [POIRE-TOPS](../POIRE-TOPS.md): diagnosis, prognosis, cure
 
 ### 0.2 The exemplar packages
 
-Every other language in the series keeps its exemplars in its TOPS kit, under `poire/<language>/`, so the kit's own gate checks them (POIRE-TOPS §11). Gleam has no kit, so its exemplars live in this repository, under `gleam/`, and a workflow of their own is their gate (`.github/workflows/gleam.yml`). They move to `poire/gleam/` in Gleam-TOPS when it exists.
+Every language's exemplars live in this repository, beside its document, and each is gated by its TOPS kit from a workflow of the repository's own (POIRE-TOPS §11). Gleam has no kit, so its workflow, `.github/workflows/gleam.yml`, is its gate on its own, until a Gleam-TOPS exists to take the gate over.
 
 | Package | Target | Holds |
 |---|---|---|

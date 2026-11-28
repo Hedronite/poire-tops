@@ -184,11 +184,11 @@ Gleam-POIRE can be written now. Gleam-TOPS waits until real Gleam code exists to
 
 ## 11. Decisions and open items
 
-Ruled by the owner, 2026-11-27:
+Ruled by the owner, 2026-11-27 and 2026-11-28:
 
 - **The name stays POIRE,** because it is a word. It is an acronym and a mnemonic, not a ranking (§1).
 - **The id scheme is accepted:** `RS`, `GO`, `TS`, `GL`, `PX` (§6).
-- **Checked exemplars live in each TOPS kit,** in a top-level `poire/<language>/` directory, so the kit's own CI gates them. Rust's is `poire/rust/` in `Hedronite/rust-tops`. The first plan, `examples/`, is cancelled: `cargo-llvm-cov` leaves `examples/` out of its report by default, which hides an exemplar crate from the coverage floors and CRAP (Rust-POIRE 0.2, §0.2).
+- **Checked exemplars live in the hub,** beside the documents that cite them: `rust/exemplars/`, `go/exemplars/`, `ts/exemplars/`, and `gleam/core`, `gleam/otp` and `gleam/fixtures`. Each language's TOPS kit gates its exemplars from a workflow of the hub's own (`.github/workflows/<language>.yml`), which installs or checks out the kit at a pinned commit, so the kit stays the gate and the owner of the configuration. Gleam's workflow is its gate alone until a Gleam-TOPS exists. Ruled 2026-11-28; the ruling of 2026-11-27 had put them in each kit under `poire/<language>/`. The directory is never `examples/`: `cargo-llvm-cov` leaves `examples/` out of its report by default, which hides an exemplar crate from the coverage floors and CRAP (Rust-POIRE 0.2, §0.2).
 - **[Hedronite/poire-tops](https://github.com/Hedronite/poire-tops) is the hub and source of truth** for POIRE-TOPS and the language documents. It links out to each TOPS kit. It was seeded on 2026-11-27.
 
 Still open:
@@ -196,7 +196,6 @@ Still open:
 1. The precedence R, I, E, O, P (§3). Rust-POIRE 0.2 applies it; it stands unless the owner rules otherwise.
 2. Whether POIRE-TOPS enters Datum Habitus through its publishing review once Rust-POIRE 0.2 has tested the frame.
 3. A machine form for the condition record, as Nickel contracts beside `goal-pack`, once the Rust catalog settles.
-4. Each kit PM's agreement to carry its exemplar crate: the added dependencies, CI time and lockfile lines are theirs to accept.
-5. Where Gleam's exemplars live while there is no Gleam-TOPS. Gleam-POIRE 0.2 puts them in the hub, under `gleam/`, gated by a workflow of their own, to move to `poire/gleam/` when the kit exists (Gleam-POIRE 0.2, §0.2). This awaits a ruling.
+4. The kit PRs that first held the exemplars. With the exemplars in the hub, rust-tops#73 and go-tops#51 hold nothing the hub needs. web-tops#148 still carries kit fixes that stand on their own, and the hub's TS workflow pins the kit at its head until it merges (TS-POIRE 0.2, §4.3).
 
 Draft 0.1.0 filed 2026-11-27 by Claude Code for the owner's acceptance; 0.1.1 the same day records the owner's rulings on the name, the ids, the exemplar home and the hub repository. Read §3 and §8 before writing any 0.2.

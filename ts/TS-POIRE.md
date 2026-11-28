@@ -38,9 +38,11 @@ This document follows [POIRE-TOPS](../POIRE-TOPS.md): diagnosis, prognosis, cure
 
 ### 0.2 The exemplar package
 
-The exemplars live at `poire/ts/` in `Hedronite/web-tops`, a package (`poire-ts`) with its own `web-tops.yaml`, lock and tools, gated from its own directory. They sit on the branch `poire/ts-exemplars` with the kit patch below; the PR is the Web-TOPS PM's (§4.3).
+The exemplars live in this repository at `ts/exemplars/`, a package (`poire-ts`) with its own `web-tops.yaml`, lock and tools. Web-TOPS gates them from `.github/workflows/ts.yml`, which checks the kit out beside this repository at a pinned commit and runs `webtops gate` from the package. The kit is the gate and owns the configuration; this repository holds the code (POIRE-TOPS §11). They were first written as `poire/ts/` inside the kit (web-tops#148) and moved here on 2026-11-28.
 
-Putting them there needed fixes to the kit, which the branch carries in commits of their own:
+The package links the kit (`"web-tops": "link:../../../web-tops"`) instead of installing it, and that is not a choice. Web-TOPS ships its ESLint entry points as TypeScript source, and Node refuses to strip types from a file under `node_modules`. Installed from GitHub, the gate's first step fails with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` for `node_modules/web-tops/packages/eslint-plugin-webtops/src/index.ts`. A link resolves to a path outside `node_modules`, where Node strips the types (§4.3).
+
+Writing them first inside the kit needed fixes to it, which web-tops#148 carries in commits of its own. The second and third are what let a package below the root of its repository, this one included, run mutation on its diff, so the workflow pins the kit at that PR's head until it merges:
 
 1. Web-TOPS recognised a project that gates itself only under `examples/<name>/`. Anywhere else, the kit's own root gate claims its files: W-04 refuses its fixtures, and the root's mutation diff takes in its sources. The rule now holds for `poire/<name>/` too, in the code (`src/diff/examples.ts`) and in the spec text (§6.4, §6.5, §17).
 2. Mutation on the diff could not run in a subdirectory project: `git diff` without `--relative` gave paths from the top of the repository, and the run failed with "could not run poire/ts/src/anomalies.test.ts to find the functions it covers". The diff now runs with `--relative`, and merge-base reads use `<ref>:./<path>`. The node-service example never met this, because it runs no mutation.
@@ -53,7 +55,7 @@ Counter-examples live in `fixtures/lint/`, the data tree Web-TOPS reserves for c
 
 ### 0.3 Evidence of record
 
-Run on an aarch64 macOS machine, 2026-11-28, from `poire/ts/`, against `origin/main`:
+Run on an aarch64 macOS machine, 2026-11-28, from `ts/exemplars/` in this repository, against `origin/main` (the commit before the package was added), with the kit linked at `ba7d462`. The figures are those of the first run, inside the kit, line for line:
 
 ```text
 webtops gate --max-tier 1        ts-library, enforce: hard        gate passed (exit 0)
@@ -169,7 +171,7 @@ The laws layer judges 22 laws for the class. Six stay `not-evaluated` with their
 
 **TS-01 laundering at the boundary.** Parse untrusted input once, with a schema, and derive the static type from the schema, so the check and the type cannot drift apart. The type of `Order` below is `z.infer` of the schema that checks it. No `as` appears anywhere in the package. This answers the sketch's flags T2 and T5, whose examples cast where they claimed to narrow.
 
-*Excerpt from `poire/ts/src/order.ts`:*
+*Excerpt from `ts/exemplars/src/order.ts`:*
 
 ```ts
 export const OrderSchema = z.discriminatedUnion("status", [
@@ -180,7 +182,7 @@ export const OrderSchema = z.discriminatedUnion("status", [
 export type Order = z.infer<typeof OrderSchema>;
 ```
 
-*Excerpt from `poire/ts/src/order.ts`:*
+*Excerpt from `ts/exemplars/src/order.ts`:*
 
 ```ts
 export function parseOrder(raw: unknown): Result<Order, readonly string[]> {
@@ -198,7 +200,7 @@ The counter-example casts `JSON.parse` to the type it hopes for. `consistent-typ
 
 **TS-02 inherited `any`.** Treat a dependency's declarations as one more boundary. `Response.body` is declared `ReadableStream` with no element type, so iterating it yields `any`. Take the chunks as `unknown` and check each one. The check is what the platform promises (bytes), stated where the compiler can hold you to it.
 
-*Excerpt from `poire/ts/src/http.ts`:*
+*Excerpt from `ts/exemplars/src/http.ts`:*
 
 ```ts
 export async function readLimited(
@@ -221,7 +223,7 @@ export async function readLimited(
 }
 ```
 
-*Excerpt from `poire/ts/src/http.ts`:*
+*Excerpt from `ts/exemplars/src/http.ts`:*
 
 ```ts
 function asBytes(chunk: unknown): Uint8Array {
@@ -234,7 +236,7 @@ function asBytes(chunk: unknown): Uint8Array {
 
 **TS-04 primitive soup.** Brand identifiers in the schema. `CustomerId` is a `string` that only `CustomerId.parse` produces, and the brand's name is a type parameter, so it costs nothing at run time. This is the sanctioned brand form the assessment asked Web-TOPS for (flag T4): W-02 refuses `raw as TenantId`, and a schema brand needs no assertion.
 
-*Excerpt from `poire/ts/src/order.ts`:*
+*Excerpt from `ts/exemplars/src/order.ts`:*
 
 ```ts
 export const CustomerId = z
@@ -246,7 +248,7 @@ export type CustomerId = z.infer<typeof CustomerId>;
 
 A test keeps the brand honest. If the brand stopped working, the `@ts-expect-error` would be unused, which is itself a compile error.
 
-*Excerpt from `poire/ts/src/order.test.ts`:*
+*Excerpt from `ts/exemplars/src/order.test.ts`:*
 
 ```ts
   it("will not take a plain string where a CustomerId belongs", () => {
@@ -257,7 +259,7 @@ A test keeps the brand honest. If the brand stopped working, the `@ts-expect-err
 
 **TS-05 optional-flag soup.** One shape per state, keyed by a literal discriminant, and an exhaustive `switch` over it. A fourth state is a compile error inside `describe`, because the function would fall off its end.
 
-*Excerpt from `poire/ts/src/order.ts`:*
+*Excerpt from `ts/exemplars/src/order.ts`:*
 
 ```ts
 export function describe(order: Order): string {
@@ -276,7 +278,7 @@ export function describe(order: Order): string {
 
 **TS-07 floating promise and TS-20 unbounded concurrency.** Every promise is awaited by someone. `mapLimit` runs at most `limit` calls at once, keeps input order, and on the first failure stops starting work, aborts the running calls' signal, and waits for every one of them before it rejects. No call outlives the function.
 
-*Excerpt from `poire/ts/src/pool.ts`:*
+*Excerpt from `ts/exemplars/src/pool.ts`:*
 
 ```ts
 export async function mapLimit<T, U>(
@@ -315,7 +317,7 @@ export async function mapLimit<T, U>(
 
 The evidence uses fake timers, so it is exact: seven one-second calls at a limit of three finish at 3,000 ms and not at 2,999, with a peak of three in flight.
 
-*Excerpt from `poire/ts/src/pool.test.ts`:*
+*Excerpt from `ts/exemplars/src/pool.test.ts`:*
 
 ```ts
   it("overlaps independent calls up to the limit, and no further", async () => {
@@ -335,7 +337,7 @@ The evidence uses fake timers, so it is exact: seven one-second calls at a limit
 
 **TS-08 missing cancellation and TS-21 unbounded input.** Every request has a deadline of its own and honours the caller's signal, whichever comes first; the timer is cleared on every path; the body is read only up to its limit.
 
-*Excerpt from `poire/ts/src/http.ts`:*
+*Excerpt from `ts/exemplars/src/http.ts`:*
 
 ```ts
 export async function fetchJson<T>(
@@ -361,7 +363,7 @@ export async function fetchJson<T>(
 
 **TS-09 nondeterministic test.** `fetch` is a parameter, so no test touches the network, and time is faked, so the deadline test checks the exact millisecond: nothing at 999 ms, a timeout at 1,000.
 
-*Excerpt from `poire/ts/src/http.test.ts`:*
+*Excerpt from `ts/exemplars/src/http.test.ts`:*
 
 ```ts
   it("gives up at its own deadline", async () => {
@@ -387,7 +389,7 @@ export async function fetchJson<T>(
 
 **TS-12 non-erasable syntax.** Write only syntax that type stripping can erase. An enum becomes a frozen-shape object and a union of its values.
 
-*Excerpt from `poire/ts/src/order.ts`:*
+*Excerpt from `ts/exemplars/src/order.ts`:*
 
 ```ts
 export const OrderStatus = {
@@ -400,7 +402,7 @@ export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
 The compiler proof holds the strict tsconfig to its refusals: an `enum`, a value `namespace` and a parameter property each give TS1294 under `erasableSyntaxOnly`.
 
-*Excerpt from `poire/ts/fixtures/lint/erasable.ts`:*
+*Excerpt from `ts/exemplars/fixtures/lint/erasable.ts`:*
 
 ```ts
 // TS-12: an enum emits runtime code, so Node's type stripping cannot run it.
@@ -416,7 +418,7 @@ export enum Color {
 
 **TS-14 widened literals.** `satisfies` checks a table against a type and keeps its literal keys and values.
 
-*Excerpt from `poire/ts/src/order.ts`:*
+*Excerpt from `ts/exemplars/src/order.ts`:*
 
 ```ts
 export const NEXT_ACTION = {
@@ -436,7 +438,7 @@ export const NEXT_ACTION = {
 
 **TS-18 barrel files.** The package has no `index.ts`. `package.json` exports each module by subpath, so a caller loads only what it imports.
 
-*Excerpt from `poire/ts/package.json`:*
+*Excerpt from `ts/exemplars/package.json`:*
 
 ```json
   "exports": {
@@ -466,7 +468,7 @@ export const NEXT_ACTION = {
 
 **TS-22 quadratic accumulation.** Mutate one local collection, then return it. `byTenant` builds one `Map` in place; the spread-in-`reduce` form copies the whole accumulator for every row. No linter in the kit sees the spread form, so it stays guidance (§4.3).
 
-*Excerpt from `poire/ts/src/anomalies.ts`:*
+*Excerpt from `ts/exemplars/src/anomalies.ts`:*
 
 ```ts
 export function byTenant(samples: readonly Sample[]): ReadonlyMap<string, readonly Sample[]> {
@@ -489,7 +491,7 @@ export function byTenant(samples: readonly Sample[]): ReadonlyMap<string, readon
 
 **TS-26 lost counts in a pipeline, TS-25 unstable shapes and TS-24 sequential waterfall.** The sketch's `normalizeTopAnomalies` counted dropped rows by a side effect inside a lazy `filter` ahead of `take(limit)`, so it stopped counting at the limit; run, it reported 0 dropped of 3 (flag T1). One explicit pass counts every row, and a fourth count says what the limit kept out.
 
-*Excerpt from `poire/ts/src/anomalies.ts`:*
+*Excerpt from `ts/exemplars/src/anomalies.ts`:*
 
 ```ts
 export function slowSamples(
@@ -515,7 +517,7 @@ export function slowSamples(
 
 Every `Sample` is built with all three keys, `errorCode` included when it is `undefined`, so every sample has one shape. The sketch's `?? undefined` did nothing and is gone (flag T3).
 
-*Excerpt from `poire/ts/src/anomalies.ts`:*
+*Excerpt from `ts/exemplars/src/anomalies.ts`:*
 
 ```ts
 function classify(row: RawSample, thresholdMs: number): Sample | "invalid" | "fast" {
@@ -531,7 +533,7 @@ function classify(row: RawSample, thresholdMs: number): Sample | "invalid" | "fa
 
 A property holds the counts to the whole input for every generated case: nothing is lost, the limit is respected, and input order is kept.
 
-*Excerpt from `poire/ts/src/anomalies.test.ts`:*
+*Excerpt from `ts/exemplars/src/anomalies.test.ts`:*
 
 ```ts
   it("accounts for every row, keeps input order, and never exceeds the limit", () => {
@@ -611,13 +613,14 @@ The triggers in §4.1 key on tokens in the diff, as Rust-POIRE's and Go-POIRE's 
 
 To the Web-TOPS PM, with the PR:
 
-1. **The kit patch in §0.2**, in commits of its own: `poire/<name>` gates itself as `examples/<name>` does; the diff runs with `--relative`; mutation on the diff is held to the coverage scope; law-diff installs `poire/<name>`. It changes protocol wording in §6.4, §6.5 and §17, and law-diff reports two deliberate weakenings (dependency-cruiser's exclude and knip's ignore name `poire/`), so it needs the `protocol-change` label from a maintainer.
+1. **The kit patch in §0.2**, in commits of its own: `poire/<name>` gates itself as `examples/<name>` does; the diff runs with `--relative`; mutation on the diff is held to the coverage scope; law-diff installs `poire/<name>`. It changes protocol wording in §6.4, §6.5 and §17, and law-diff reports two deliberate weakenings (dependency-cruiser's exclude and knip's ignore name `poire/`), so it needs the `protocol-change` label from a maintainer. The exemplars no longer need its `poire/<name>` half, since they moved to the hub (§0.2). The `--relative` and coverage-scope fixes are what any project below the root of its repository needs, the hub's included.
 2. **`glob.ts` had 15 mutants its tests never killed,** found when this PR's test first ran it under the diff gate. Ten are killed here; five are equivalent and in the ledger.
 3. **`webtops init --class ts-library` writes CRAP, mutation and laws off**, "until M2" and "until M3", though both have landed and the kit runs all three on itself. The profile `profiles/ts-library.yaml` still carries the milestone reasons.
 4. **W-12 names `no-await-in-loop`, and the base preset does not enable it.** The gate reports this honestly (`no-await-in-loop is not enabled for any file the project lints`). Candidate: enable it, with the acknowledgement path W-12 already defines.
 5. **Candidate rules proven live here:** `method-signature-style` (TS-10). Conditions with no rule yet: fetch without a signal (TS-08), unbounded body reads (TS-21), accumulator spreads in `reduce` (TS-22).
 6. **`undici-types` declares `Response.body` as `ReadableStream<any>`.** W-01 catches its use; a note in the kit's guidance would save every adopter the same discovery.
 7. **The two-level `extends` chain `init` writes** (`tsconfig.json` to `tsconfig.strict.json` to the preset) is followed by Vite when a parent project references the package. Extending the preset directly, as `examples/node-service` does, avoids a resolution failure when the package is not installed.
+8. **Web-TOPS cannot run from `node_modules`.** Its `./eslint` export and the plugin it loads are TypeScript source, and Node will not strip types under `node_modules`, so an adopter who installs the kit, from the registry or from GitHub, fails at the first ESLint run with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. Every project that runs the kit today links it, the kit's own `examples/` included, which is why nobody met this. Candidate: ship compiled JavaScript for every export Node loads, as the plugin's `dist/` already is for its `main`.
 
 ## 5. Appendix
 
@@ -655,4 +658,4 @@ The sketch's eight failure modes become 26 conditions; "inherited `any`" (TS-02)
 2. A `web-app` or `astro-site` exemplar, for the rendered-interface laws (W-20 to W-30, W-42 to W-46), once M4 and M5 land.
 3. The Bezel triggers in code.
 
-Draft 0.2.0, filed 2026-11-28 by Claude Code for the owner's acceptance. The exemplars and the kit patch wait on the branch `poire/ts-exemplars` of the Web-TOPS kit, for its PM. Read §0.4 first.
+Draft 0.2.0, filed 2026-11-28 by Claude Code for the owner's acceptance; the exemplars moved into this repository, at `ts/exemplars/`, the same day. The kit patch waits on web-tops#148. Read §0.4 first.
