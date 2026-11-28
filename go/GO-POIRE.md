@@ -38,9 +38,9 @@ This document follows [POIRE-TOPS](../POIRE-TOPS.md): diagnosis, prognosis, cure
 
 ### 0.2 The exemplar module
 
-The exemplars live at `poire/go/` in `Hedronite/go-tops`, as the module `github.com/Hedronite/go-tops/poire/go`. They sit on the branch `poire/go-exemplars`, not yet pushed to the kit; the PR is the Go-TOPS PM's (§4.3).
+The exemplars live in this repository at `go/exemplars/`, as the module `github.com/Hedronite/poire-tops/go/exemplars`. Go-TOPS gates them from `.github/workflows/go.yml`, which installs `gotops` from `Hedronite/go-tops` at a pinned commit and holds the report to the bar the kit's own CI set for them. The kit is the gate and owns the configuration; this repository holds the code (POIRE-TOPS §11). They were first written as `poire/go/` inside the kit (go-tops#51) and moved here on 2026-11-28.
 
-`poire/go/` is a nested module with its own `go.mod`, so the kit's own `./...` never reaches it and the kit's dependency graph does not change. That has a cost. In Rust the exemplar crate is a workspace member and the kit's gate covers it with no new job. In Go, the kit's CI needs a job that runs `gotops gate` inside `poire/go/`.
+The module has its own `go.mod`, a `tools/` module for the gate's pinned tools, and the `go-tops.yaml` that `gotops init` wrote, as an adopter's would.
 
 Go has no `#[expect]`. Counter-examples that a linter can see therefore live in a module of their own, `lintproof/testdata/counter/`, and every violating line ends in a `// want` marker that names its linter. The test in package `lintproof` runs golangci-lint over that module and diffs the findings against the markers. A marker with no finding fails. So does a finding with no marker. This is the method Go-TOPS uses to prove its own law fixtures (GO_TOPS.md §8.1), applied to the detectors this document names.
 
@@ -48,7 +48,7 @@ Go has no `#[expect]`. Counter-examples that a linter can see therefore live in 
 
 ### 0.3 Evidence of record
 
-Run on an aarch64 macOS build host, 2026-11-27, on a standalone copy of `poire/go/` with an empty base commit, so that mutation judges every line:
+Run on an aarch64 macOS build host, 2026-11-27, on a standalone copy of the module (then `poire/go/` in the kit) with an empty base commit, so that mutation judges every line:
 
 ```text
 gotops gate --max-tier 1 --base HEAD~1        enforce: hard
@@ -63,6 +63,8 @@ exit 1: the laws layer only
 ```
 
 The laws layer fails every `hard` run today, the kit's own included: until M5 lands its readers, each required law is `not-evaluated`, and a required law that is not evaluated fails (GO_TOPS.md §3.3). The kit therefore gates itself `advisory` and has its CI assert that every other layer passes and that each required law is `not-evaluated` for `no_reader`. The exemplar instance does the same, and its `go-tops.yaml` says why in a comment. Every layer that has a reader passes under `hard`.
+
+Rerun on an aarch64 macOS build host, 2026-11-28, from `go/exemplars/` in a copy of this repository against the commit before the module was added, as the workflow runs it, under the module's configured `advisory`: hygiene, tests, coverage and CRAP pass, and mutation judged the same 39 mutants and killed all 39. The first attempt failed mutation with `fork/exec .../mut-10.test: no such file or directory`; the rerun, with nothing changed, passed (§4.3).
 
 Also run: `go fix -diff ./...` reports nothing to modernize in the exemplars, and rewrites the one counter-example built to be stale (§3.2, GO-16).
 
@@ -175,7 +177,7 @@ Also run: `go fix -diff ./...` reports nothing to modernize in the exemplars, an
 
 **GO-01 orphan goroutine and GO-02 stranded sender.** Every goroutine has an owner that waits for it and a way to be told to stop. `First` gives each result a slot in a buffered channel, cancels the losers, and waits for them before it returns. `WaitGroup.Go` (Go 1.25) replaces the `Add` and `Done` pair, which agents misplace. The doc comment states what the function cannot fix: a probe that ignores its context delays the return. This replaces the sketch's version, whose deferred `Wait` could hold the winner's return behind the slowest probe (flag G5).
 
-*Excerpt from `poire/go/fanout/fanout.go`:*
+*Excerpt from `go/exemplars/fanout/fanout.go`:*
 
 ```go
 func First[T any](ctx context.Context, endpoints []string, probe func(context.Context, string) (T, error)) (T, error) {
@@ -220,7 +222,7 @@ func First[T any](ctx context.Context, endpoints []string, probe func(context.Co
 
 The evidence runs in a `synctest` bubble, where time is virtual and exact: the first success returns at precisely 10 ms of bubble time, and both slow probes see cancellation. Every package that starts goroutines checks for leaks after its tests. The check writes the profile before it reads the count. Read alone, the count reports zero (§0.4).
 
-*Excerpt from `poire/go/audit/audit_test.go`, the body of `TestMain`:*
+*Excerpt from `go/exemplars/audit/audit_test.go`, the body of `TestMain`:*
 
 ```go
 	code := m.Run()
@@ -241,7 +243,7 @@ The evidence runs in a `synctest` bubble, where time is virtual and exact: the f
 
 The check is proven live. GO-02's counter-example strands a sender behind an unbuffered channel. A test runs the package's test binary again as a child with that counter-example switched on, and requires the child to fail its leak check and name `strandedFirst` in the stack.
 
-*Excerpt from `poire/go/fanout/fanout_test.go`:*
+*Excerpt from `go/exemplars/fanout/fanout_test.go`:*
 
 ```go
 func strandedFirst(ctx context.Context, probe func() int) (int, error) {
@@ -258,7 +260,7 @@ func strandedFirst(ctx context.Context, probe func() int) (int, error) {
 
 **GO-03 severed context.** A context is a lifetime. Work that must outlive the request keeps the request's values and drops its cancellation with `context.WithoutCancel`, then takes a bound of its own. The owner of that work waits for it on shutdown. A test cancels the request before the write runs and gets the write, with its trace id; another hangs the sink and gets `DeadlineExceeded` at exactly the bound.
 
-*Excerpt from `poire/go/audit/audit.go`:*
+*Excerpt from `go/exemplars/audit/audit.go`:*
 
 ```go
 func (r *Recorder) Record(ctx context.Context, e Event) {
@@ -277,7 +279,7 @@ func (r *Recorder) Record(ctx context.Context, e Event) {
 
 **GO-04 unsynchronized state and GO-15 constructor ceremony.** Put the mutex beside the data it guards, as an unexported named field, never embedded. Make the zero value work, so no constructor is needed. A test runs a hundred concurrent credits under the race detector and gets a hundred.
 
-*Excerpt from `poire/go/ledger/ledger.go`:*
+*Excerpt from `go/exemplars/ledger/ledger.go`:*
 
 ```go
 // Ledger holds balances. Its zero value is an empty ledger, ready to use, and
@@ -290,7 +292,7 @@ type Ledger struct {
 
 **GO-05 copied lock.** Methods on a type that holds a lock take a pointer receiver. The counter-example takes a value receiver; govet's copylocks reports it, and the lint proof holds it there.
 
-*Excerpt from `poire/go/lintproof/testdata/counter/counter.go`:*
+*Excerpt from `go/exemplars/lintproof/testdata/counter/counter.go`:*
 
 ```go
 // GO-05: a value receiver copies the lock, so each call locks its own copy.
@@ -308,7 +310,7 @@ func (t Tally) Count() int { // want govet/copylocks
 
 **GO-06 typed-nil error.** Return a literal `nil` for success. Never return a typed pointer variable as an `error`. No linter in the kit sees this, so the harm is shown as a test.
 
-*Excerpt from `poire/go/ledger/ledger_test.go`:*
+*Excerpt from `go/exemplars/ledger/ledger_test.go`:*
 
 ```go
 func TestATypedNilIsNotNil(t *testing.T) {
@@ -324,7 +326,7 @@ func TestATypedNilIsNotNil(t *testing.T) {
 
 **GO-07 erased error chain.** Wrap with `%w`, describe the operation and not the failure ("debit b", not "failed to debit"), and let callers branch with `errors.Is` and `errors.As`. `Debit` returns a wrapped sentinel for an unknown account and a typed error for an overdraft. The counter-example `Load` wraps with `%v`, and errorlint reports it.
 
-*Excerpt from `poire/go/ledger/ledger.go`:*
+*Excerpt from `go/exemplars/ledger/ledger.go`:*
 
 ```go
 func (l *Ledger) Debit(account string, amount int64) error {
@@ -346,7 +348,7 @@ func (l *Ledger) Debit(account string, amount int64) error {
 
 **GO-09 unbounded input and GO-10 path escape.** Read untrusted input through a limit. Read one byte past the limit, so that an exactly full input is accepted and a larger one is refused rather than silently truncated. Open untrusted names through `os.Root` (Go 1.24), which refuses `..`, absolute paths and symbolic links that leave the directory, at the moment of the open. A prefix check leaves a window between the check and the open in which the file can be swapped. Tests refuse a `..` path, an absolute path, a symlink out, and a file one byte over the limit, and accept one exactly at it.
 
-*Excerpt from `poire/go/ingest/ingest.go`:*
+*Excerpt from `go/exemplars/ingest/ingest.go`:*
 
 ```go
 func Read(dir, name string) (data []byte, err error) {
@@ -373,7 +375,7 @@ func Read(dir, name string) (data []byte, err error) {
 
 **GO-11 leaked resource.** Every request carries the caller's context and the client's own timeout, every body is closed, and the status is checked before the body is trusted. The exemplar's client never uses `http.DefaultClient`. The counter-example `Fetch` calls `http.Get` and never closes the body; bodyclose and noctx both report its one line.
 
-*Excerpt from `poire/go/quote/quote.go`:*
+*Excerpt from `go/exemplars/quote/quote.go`:*
 
 ```go
 func (c *Client) Rate(ctx context.Context, from, to string) (Rate, error) {
@@ -410,7 +412,7 @@ func (c *Client) Rate(ctx context.Context, from, to string) (Rate, error) {
 
 **GO-12 sleep-synchronized test.** Test time and concurrency in a `synctest` bubble (Go 1.25): time is virtual, advances only when every goroutine in the bubble is blocked, and the bubble fails if a goroutine outlives it. The fan-out tests assert exact durations: four virtual seconds for ten one-second items three at a time, never "about four".
 
-*Excerpt from `poire/go/fanout/fanout_test.go`:*
+*Excerpt from `go/exemplars/fanout/fanout_test.go`:*
 
 ```go
 		err := Each(t.Context(), make([]int, 10), 3, func(ctx context.Context, _ int) error { return fn(ctx, 0) })
@@ -431,7 +433,7 @@ func (c *Client) Rate(ctx context.Context, from, to string) (Rate, error) {
 
 **GO-14 producer-side interface.** Accept interfaces, return structs. The interface belongs to the consumer, sized to what the consumer calls. `checkout` declares the one method it needs; `quote.New` returns `*quote.Client`, which satisfies it without naming it. The test's fake is a function type, not a framework.
 
-*Excerpt from `poire/go/checkout/checkout.go`:*
+*Excerpt from `go/exemplars/checkout/checkout.go`:*
 
 ```go
 // Rates is what checkout needs from an exchange-rate source. [*quote.Client]
@@ -441,7 +443,7 @@ type Rates interface {
 }
 ```}
 
-*Excerpt from `poire/go/checkout/checkout_test.go`:*
+*Excerpt from `go/exemplars/checkout/checkout_test.go`:*
 
 ```go
 // rateFunc is the whole fake: no mock framework, no generated code.
@@ -456,7 +458,7 @@ The counter-example `NewStore` returns an interface declared beside its only imp
 
 **GO-16 stale floor.** Write to the floor the module declares. The exemplars use `WaitGroup.Go`, `for range n`, the `max` builtin, `slices.Clip`, `maps.Clone`, `t.Context()`, `b.Loop()`, `reflect.TypeFor`, `os.Root` and `synctest`. Two detectors watch the floor. `go fix -diff ./...`, whose modernizers were rewritten in Go 1.26, reports nothing to change in the exemplars. And it rewrites the counter-example, as copyloopvar reports it:
 
-*Excerpt from `poire/go/lintproof/testdata/counter/counter.go`:*
+*Excerpt from `go/exemplars/lintproof/testdata/counter/counter.go`:*
 
 ```go
 func Names(users []string) []func() string {
@@ -485,7 +487,7 @@ func Names(users []string) []func() string {
 
 **GO-23 unbounded fan-out.** Bound concurrency to what the downstream can take. `Each` holds a slot per running call and stops starting work when its context ends. Its test measures the peak: exactly 3 at a limit of 3, and exactly one started item after a cancel.
 
-*Excerpt from `poire/go/fanout/fanout.go`:*
+*Excerpt from `go/exemplars/fanout/fanout.go`:*
 
 ```go
 func Each[T any](ctx context.Context, items []T, limit int, fn func(context.Context, T) error) error {
@@ -511,7 +513,7 @@ func Each[T any](ctx context.Context, items []T, limit int, fn func(context.Cont
 
 **GO-24 slice aliasing and GO-25 pinned buffer.** Hand out slices with their capacity clipped, and copy small values out of large buffers. An identifier becomes an array, a value with no backing store at all. The test shows the harm first: two callers append to the same unclipped list, and the second overwrites the first.
 
-*Excerpt from `poire/go/packet/packet.go`:*
+*Excerpt from `go/exemplars/packet/packet.go`:*
 
 ```go
 func Header(frame []byte) (ID, []byte, error) {
@@ -527,7 +529,7 @@ func Header(frame []byte) (ID, []byte, error) {
 }
 ```}
 
-*Excerpt from `poire/go/packet/packet_test.go`:*
+*Excerpt from `go/exemplars/packet/packet_test.go`:*
 
 ```go
 	unclipped := tags.list
@@ -546,7 +548,7 @@ func Header(frame []byte) (ID, []byte, error) {
 
 **GO-26 padded layout.** On a type held in large numbers, order fields largest first. `telemetry.Event` is 64 bytes; the same fields in the order an author might first write them take 72, and a test asserts both numbers. Do this for types that are numerous, not for every struct. Field order is also a reading order, and for a type with three instances the reading order wins (GO-28). The counter-example `Sample` pads 24 bytes into 32; fieldalignment reports it. A slice of values instead of pointers lets the collector skip a span only when the element type holds no pointers at all, and `Event` holds a `*time.Location` and a zone pointer, so it is scanned either way (flag G4).
 
-*Excerpt from `poire/go/telemetry/telemetry.go`:*
+*Excerpt from `go/exemplars/telemetry/telemetry.go`:*
 
 ```go
 // Event is one timed request. Its fields are ordered largest first, so the
@@ -569,7 +571,7 @@ type Event struct {
 
 **GO-29 heap escape on a hot path and GO-30 boxing.** Let the caller own the buffer. `AppendLine` appends to the slice it is given and returns it. A caller that reuses one buffer formats every event with zero allocations. This replaces the sketch's `FormatLine`, whose stack array escaped to the heap because the function returned a slice of it (flag G1).
 
-*Excerpt from `poire/go/telemetry/telemetry.go`:*
+*Excerpt from `go/exemplars/telemetry/telemetry.go`:*
 
 ```go
 func (e Event) AppendLine(dst []byte) []byte {
@@ -589,7 +591,7 @@ func (e Event) AppendLine(dst []byte) []byte {
 
 The measurement is exact and runs in every test run, race detector included. A benchmark with `b.Loop` and `ReportAllocs` is there for local work. Counted: 0 allocations into a reused buffer, 6 for the `fmt.Sprintf` version of the same line.
 
-*Excerpt from `poire/go/telemetry/telemetry_test.go`:*
+*Excerpt from `go/exemplars/telemetry/telemetry_test.go`:*
 
 ```go
 	reused := testing.AllocsPerRun(100, func() {
@@ -662,8 +664,9 @@ To the Go-TOPS PM, as a dated note:
 1. **G-42 cannot fail as worded on Go 1.27.** `pprof.Lookup("goroutineleak").Count()` reports the last detection, and detection runs when the profile is written; with no write it is 0 (go1.27.3, §0.4). The law should require `WriteTo` before `Count`. Its syntactic predicate also forbids moving the check into a helper, which is why each exemplar package repeats it.
 2. A `hard` run fails for every adopter until M5 lands the law readers. Known, and stated in the kit's own config; repeated here because it decides what "gated" can mean for any exemplar today.
 3. Law candidates proven live in `lintproof`: ireturn (GO-14), govet shadow (GO-17), perfsprint (GO-30), nestif (GO-19), and `go fix -diff` producing no diff (GO-16). Candidates with no linter yet: typed-nil error returns (GO-06), unbounded fan-out (GO-23), and untrusted paths outside `os.Root` (GO-10).
-4. The nested module needs its own CI job in the kit: the kit's `./...` does not enter it.
+4. **The exemplars moved to the hub** on 2026-11-28 (§0.2), so go-tops#51 is no longer needed to hold them. Its `poire-go` job is the model for the hub's workflow, whose report assertion is the job's own.
 5. The lint proof needs golangci-lint on `PATH`. The gate keeps its pinned binary in `.go-tops/bin`; the job must put it on `PATH` for the test run.
+6. **A mutation run failed once and passed on the rerun.** On the build host, `gotops gate` reported `run mutant ingest/ingest.go:37: fork/exec <tmp>/gotops-overlay-*/mut-10.test: no such file or directory`; the same command on the same tree then killed all 39 mutants. A flake in how the overlay runner keeps its compiled test binaries.
 
 To the Phantom PM: interfaces with exactly one implementation in the same package (GO-14), and high fan-in packages with generic names (GO-20). Both join the Rust queries in Rust-POIRE §4.3.
 
@@ -703,4 +706,4 @@ The sketch's eight failure modes become 31 conditions. Its strongest idea is kep
 3. A `concurrency-runtime` or `binary-service` exemplar, once the kit has its profile.
 4. The Bezel triggers in code, with Rust's.
 
-Draft 0.2.0, filed 2026-11-27 by Claude Code for the owner's acceptance. The exemplars wait on the branch `poire/go-exemplars` of the Go-TOPS kit, for its PM. Read §0.4 first.
+Draft 0.2.0, filed 2026-11-27 by Claude Code for the owner's acceptance; the exemplars moved into this repository, at `go/exemplars/`, on 2026-11-28. Read §0.4 first.

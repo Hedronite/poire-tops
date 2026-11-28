@@ -38,9 +38,11 @@ This document follows [POIRE-TOPS](../POIRE-TOPS.md): diagnosis, prognosis, cure
 
 ### 0.2 The exemplar crate
 
-The exemplars live at `poire/rust/` in `Hedronite/rust-tops`, as the workspace member `poire-rust`. They sit on the branch `poire/rust-exemplars`, not yet pushed to the kit. The PR is the Rust-TOPS PM's to accept (§4.3).
+The exemplars live in this repository at `rust/exemplars/`, as the crate `poire-rust`, a workspace of its own. Rust-TOPS gates them from `.github/workflows/rust.yml`, which is the kit's own drop-in `tops-gate` job with `cargo-tops` built from `Hedronite/rust-tops` at a pinned commit. The kit is the gate and owns the configuration; this repository holds the code (POIRE-TOPS §11). They were first written as `poire/rust/` inside the kit (rust-tops#73) and moved here on 2026-11-28.
 
-They live in `poire/`, not `examples/`. `cargo-llvm-cov` leaves files under `examples/` out of its report by default, so a crate placed there is invisible to the coverage floors and to CRAP, which reads coverage. The gate reported "no production file of this crate is in the coverage report" until the crate moved.
+Their directory is not called `examples/`. `cargo-llvm-cov` leaves files under `examples/` out of its report by default, so a crate placed there is invisible to the coverage floors and to CRAP, which reads coverage. In the kit, the gate reported "no production file of this crate is in the coverage report" until the crate moved out of `examples/`.
+
+The move into this repository found a second fault. `cargo-tops` writes the mutation layer's diff with `git diff` from the root of the repository, so for a crate below the root the diff names none of the crate's files as the crate sees them: cargo-mutants judged no mutant, and the layer passed (0 caught, 0 missed, in 0.07 s). The workflow therefore runs the gate on a copy of the crate in a repository of its own, with an empty base commit, so that mutation judges every line on every run, and it fails the job if mutation judged nothing (§4.3).
 
 Each module holds the healthy form of one or more conditions. `counter.rs` holds the counter-examples. Each counter-example that a lint can see carries `#[expect(lint, reason)]`. If the lint stops firing, `unfulfilled_lint_expectations` fails the build under `-D warnings`. That proves the detector this document names is live, and keeps proving it after every toolchain bump.
 
@@ -48,7 +50,7 @@ Each module holds the healthy form of one or more conditions. `counter.rs` holds
 
 ### 0.3 Evidence of record
 
-Run on an aarch64 macOS build host, 2026-11-27, on a standalone copy of `poire/rust/` (the crate with its own `[workspace]`), with tools matching `rust-tops.lock`:
+Run on an aarch64 macOS build host, 2026-11-28, on a copy of `rust/exemplars/` in a repository of its own with an empty base commit, as the workflow runs it, with tools matching `rust-tops.lock` and `cargo-tops` built from `Hedronite/rust-tops` at `76e60a2`. The figures are those of the first run, of 2026-11-27, inside the kit, line for line:
 
 ```text
 cargo tops gate --max-tier 1 --base HEAD~1    exit 0, enforce: hard
@@ -61,13 +63,14 @@ tests      34 (2 of them proptest properties), 2 compile_fail doc tests
 counters   12 counter-examples, 14 lint expectations, all fulfilled
 ```
 
-Inside the kit's own workspace, static-lint, doc, CRAP and security-advisory pass. The coverage run there executes the whole workspace's tests and fails on one kit test, `laws_gate::a_failed_diff_is_failed_with_no_escape`, which drives the gate twice and runs past nextest's 20-second `ci` limit under coverage instrumentation on that host. The exemplars do not touch that test (§4.3), so the floors above were judged on the standalone copy.
+The workflow repeats this run on every change to the crate, on GitHub's `ubuntu-latest` runner.
 
-To reproduce, from the crate directory with the tools in `rust-tops.lock` on `PATH`:
+To reproduce, with the tools in `rust-tops.lock` on `PATH`, from a copy of `rust/exemplars/` in a repository of its own:
 
 ```text
+git init && git commit --allow-empty -m base && git add -A && git commit -m crate
 cargo tops check
-cargo tops gate --max-tier 1 --base <ref the crate was added after>
+cargo tops gate --max-tier 1 --base HEAD~1
 ```
 
 ### 0.4 What the gate caught while this was written
@@ -184,7 +187,7 @@ The pillars in precedence order. A cure is complete only with its evidence: the 
 
 **RS-03 primitive soup.** Parse once at the boundary into a type that carries the proof. A distinct type per identifier makes a swap a compile error, and a `NonZeroU64` inside makes `Option<UserId>` free. Evidence: the `compile_fail,E0308` doc test below, and a size test.
 
-*Excerpt from `poire/rust/src/ids.rs`:*
+*Excerpt from `rust/exemplars/src/ids.rs`:*
 
 ```rust
 /// Grants `user` membership of `org`.
@@ -207,7 +210,7 @@ The same pillar covers state. Use a typestate when calling a method in the wrong
 
 **RS-07 timing-leaky compare.** Compare secrets in constant time. `verify_slice` does, whatever the tag's length. This replaces the sketch's `==` (flags R4, R5). The key is loaded once, refuses an empty secret, and wipes it on drop. Evidence: tests for the right tag, a changed body, a truncated tag, an empty key, `ZeroizeOnDrop` on the stored secret, and a `Debug` that prints `WebhookKey(..)`. A `compile_fail,E0599` doc test proves an unverified payload has no `body()`.
 
-*Excerpt from `poire/rust/src/webhook.rs`:*
+*Excerpt from `rust/exemplars/src/webhook.rs`:*
 
 ```rust
     /// Checks the HMAC-SHA256 tag over the body.
@@ -232,7 +235,7 @@ The same pillar covers state. Use a typestate when calling a method in the wrong
 
 **RS-05 cancellation-unsafe read and RS-23 unbounded ingress.** Keep partial bytes in a struct that outlives the future, so that dropping the future loses nothing. Check the length prefix the moment its four bytes arrive, before buffering the body.
 
-*Excerpt from `poire/rust/src/frames.rs`:*
+*Excerpt from `rust/exemplars/src/frames.rs`:*
 
 ```rust
     pub async fn read_frame<R>(&mut self, src: &mut R) -> Result<Option<Vec<u8>>, FrameError>
@@ -277,7 +280,7 @@ The same pillar covers state. Use a typestate when calling a method in the wrong
 
 The evidence comes in two parts, a cure and a demonstrated harm. The cure: a property cuts a frame at every possible byte, cancels a read mid-frame, finishes the stream, and requires the frame back whole.
 
-*Excerpt from the tests in `poire/rust/src/frames.rs`:*
+*Excerpt from the tests in `rust/exemplars/src/frames.rs`:*
 
 ```rust
     proptest::proptest! {
@@ -313,7 +316,7 @@ The evidence comes in two parts, a cure and a demonstrated harm. The cure: a pro
 
 The harm: the naive shape keeps its partial bytes in the future. Test `the_naive_reader_loses_bytes_on_cancel` cancels it mid-frame and shows the next read taking two body bytes as a length. No lint sees RS-05, so the test is the only detector.
 
-*Excerpt from the tests in `poire/rust/src/frames.rs`:*
+*Excerpt from the tests in `rust/exemplars/src/frames.rs`:*
 
 ```rust
     async fn naive_read(src: &mut tokio::io::DuplexStream) -> io::Result<Vec<u8>> {
@@ -327,7 +330,7 @@ The harm: the naive shape keeps its partial bytes in the future. Test `the_naive
 
 **RS-04 guard across `.await`.** Take the lock in a short statement that ends before the `.await`. With a synchronous map, `std::sync::Mutex` is the right lock; the cure is scope, not a different mutex. Evidence: a test that requires the future to be `Send`, compiled on every run.
 
-*Excerpt from `poire/rust/src/cache.rs`:*
+*Excerpt from `rust/exemplars/src/cache.rs`:*
 
 ```rust
     pub async fn get_or_fetch<F, Fut>(&self, key: &str, fetch: F) -> u64
@@ -346,7 +349,7 @@ The harm: the naive shape keeps its partial bytes in the future. Test `the_naive
 
 The counter-example is held to its lint.
 
-*Excerpt from `poire/rust/src/counter.rs`:*
+*Excerpt from `rust/exemplars/src/counter.rs`:*
 
 ```rust
 /// RS-04: the guard lives across `.await`, so the future is not `Send` and
@@ -371,7 +374,7 @@ The cache recovers from a poisoned lock by dropping its contents and clearing th
 
 **RS-06 detached task.** Every task has an owner that can wait for it. A `JoinSet` aborts unstarted tasks when dropped, and `shutdown` waits for the rest. The doc states the limit: a blocking task that has started runs to completion. Evidence: a test that starts two tasks and gets two results.
 
-*Excerpt from `poire/rust/src/tasks.rs`:*
+*Excerpt from `rust/exemplars/src/tasks.rs`:*
 
 ```rust
 #[derive(Debug, Default)]
@@ -409,7 +412,7 @@ impl TaskPool {
 
 **RS-11 object-graph transplant.** Store nodes in one vector and link them by small handles. A `NonZeroU32` handle makes `Option<NodeId>` four bytes, and a node with three links and a weight sixteen. The sketch's arena was twenty-eight (flag R1). The handle contract is stated, not implied (flag R3): out-of-range handles are refused; a handle from another tree that happens to be in range is not detected, and a generational arena is named for when that matters. Evidence: size assertions, link tests, and a test that refuses a stray parent.
 
-*Excerpt from `poire/rust/src/arena.rs`:*
+*Excerpt from `rust/exemplars/src/arena.rs`:*
 
 ```rust
 /// A handle to a node, valid only for the [`Tree`] that issued it.
@@ -423,7 +426,7 @@ pub struct NodeId(NonZeroU32);
 
 The sketch called the arena's weight sum "SIMD-ready" (flag R2). The cure says what is true instead:
 
-*Excerpt from `poire/rust/src/arena.rs`:*
+*Excerpt from `rust/exemplars/src/arena.rs`:*
 
 ```rust
     /// The sum of every node's weight, as one sequential scan.
@@ -438,7 +441,7 @@ The sketch called the arena's weight sum "SIMD-ready" (flag R2). The cure says w
 
 **RS-12 defensive clone and RS-13 owned-parameter habit.** Borrow the widest view the function needs: `&str` over `&String`, `&[T]` over `&Vec<T>`, and own only what is stored. Evidence: `count_long_words` takes `&str`; three counter-examples hold `redundant_clone`, `ptr_arg` and `needless_pass_by_value` to their lints.
 
-*Excerpt from `poire/rust/src/counter.rs`:*
+*Excerpt from `rust/exemplars/src/counter.rs`:*
 
 ```rust
 /// RS-12: a clone of a value that is never used again.
@@ -472,7 +475,7 @@ The lint sees a clone of a value never used again. It does not see a clone made 
 
 **RS-24 wasteful layout.** Box the rare large variant; freeze data that will not grow; prefer `Arc<str>` when a shared string should cost one allocation and one hop. State each saving for what it is. The sketch grouped `Arc<str>` with `Box<[T]>` as "two words, saving 33%" (flag R11). `Box<[T]>` does save a word over `Vec<T>`. `Arc<str>` saves an allocation and a hop, and its handle is twice the size of `Arc<String>`'s. Evidence: `the_sizes_are_what_the_docs_say` asserts each number; counter-examples hold `large_enum_variant` and `rc_buffer` to their lints.
 
-*Excerpt from `poire/rust/src/layout.rs`:*
+*Excerpt from `rust/exemplars/src/layout.rs`:*
 
 ```rust
 /// A protocol event. The rare large variant is boxed, so every event is two words.
@@ -490,7 +493,7 @@ pub enum Event {
 
 **RS-25 monomorphization bloat.** Keep the generic shell to one line and the body non-generic. The sketch called this "polymorphization" and added `#[inline]` (flag R8); both are gone. Evidence: one test reads through two caller types and gets the same bytes. The size claim itself needs `cargo llvm-lines` on a crate with real callers, and is written here as the reason for the shape, not as a measured result.
 
-*Excerpt from `poire/rust/src/manifest.rs`:*
+*Excerpt from `rust/exemplars/src/manifest.rs`:*
 
 ```rust
 /// Reads a manifest file into a frozen byte buffer.
@@ -518,7 +521,7 @@ pub fn load_manifest(path: impl AsRef<Path>) -> io::Result<Box<[u8]>> {
 
 **RS-27 allocation churn.** Reuse a buffer across calls: clear it, do not drop it. Return `Cow` when the input is usually fine as it is. The claim is held to a measurement the crate can make without a profiler: after warm-up, a thousand renders keep the same buffer address and capacity. A real hot path takes DHAT or Callgrind (Rust-TOPS §12.4).
 
-*Excerpt from `poire/rust/src/scratch.rs`:*
+*Excerpt from `rust/exemplars/src/scratch.rs`:*
 
 ```rust
     pub fn render(&mut self, row: &[u64]) -> Result<&str, fmt::Error> {
@@ -534,7 +537,7 @@ pub fn load_manifest(path: impl AsRef<Path>) -> io::Result<Box<[u8]>> {
     }
 ```
 
-*Excerpt from `poire/rust/src/counter.rs`:*
+*Excerpt from `rust/exemplars/src/counter.rs`:*
 
 ```rust
 /// RS-27: a fresh `String` allocated by `format!` for every field.
@@ -610,9 +613,10 @@ To the Rust-TOPS PM, as a dated note, not a protocol edit:
 2. `cargo tops init` writes `examples/**` into `gates.coverage.exclude_globs`, so a crate initialized under `examples/` excludes itself.
 3. `laws_gate::a_failed_diff_is_failed_with_no_escape` runs past nextest's 20-second `ci` limit under coverage instrumentation on the build host, failing any workspace-wide gate there.
 4. With `avoid-breaking-exported-api = true`, `rc_buffer` and other type lints skip public items, so the library profile cannot see `Arc<String>` in a public field.
-5. Candidates for tops-strict: `manual_let_else` (RS-14) and `format_push_string` (RS-27). Both are proven live in `poire/rust/`.
-6. The exemplar crate adds `tokio`, `hmac`, `sha2` and `zeroize` to the kit's lockfile and some CI time. Accepting it is the PM's call; the alternative is a crate with its own `[workspace]` and its own CI job.
+5. Candidates for tops-strict: `manual_let_else` (RS-14) and `format_push_string` (RS-27). Both are proven live in `rust/exemplars/`.
+6. **The exemplars moved to the hub** on 2026-11-28 (§0.2), so rust-tops#73 is no longer needed to hold them, and the kit's lockfile need not carry `tokio`, `hmac`, `sha2` and `zeroize`.
 7. The build host's global `cargo-nextest` (0.9.137) and `cargo-crap` (0.5.0) are behind `rust-tops.lock` (0.9.145, 0.9.0). The evidence in §0.3 used pinned copies in an isolated root.
+8. **Mutation passes having judged nothing for a crate below the root of its repository.** The layer's diff is `git diff "$base" HEAD` run at the root, so its paths carry the crate's directory (`rust/exemplars/src/ids.rs`), cargo-mutants matches none of them, prints "No mutants to filter", and the gate reports `mutation pass` with 0 caught and 0 missed. Any adopter whose crate is not at the root of its repository is gated by a mutation layer that judged nothing. Candidates: write the diff with `--relative` from the crate directory, as Web-TOPS now does; and refuse a pass when a non-empty diff touched the crate's sources but no mutant was judged, which the evidence rule of protocol 1.4.0 (`PROTOCOL.md` §8.3) already points toward.
 
 To the Phantom PM, beside the structural-lints spec: a trait with exactly one impl (RS-18), call paths from an `async fn` to a blocking call (RS-28), and the callers of `tokio::spawn` for review (RS-06).
 
@@ -662,4 +666,4 @@ Each flag from the assessment:
 4. The condition records in machine form (POIRE-TOPS §11).
 5. Done 2026-11-27: this document lives at `rust/RUST-POIRE.md` in [Hedronite/poire-tops](https://github.com/Hedronite/poire-tops), the hub.
 
-Draft 0.2.0, filed 2026-11-27 by Claude Code for the owner's acceptance. The exemplars wait on the branch `poire/rust-exemplars` of the Rust-TOPS kit, for its PM. Read §0.4 first: the gate's own catches show what this method is for.
+Draft 0.2.0, filed 2026-11-27 by Claude Code for the owner's acceptance; the exemplars moved into this repository, at `rust/exemplars/`, on 2026-11-28. Read §0.4 first: the gate's own catches show what this method is for.
