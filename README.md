@@ -15,9 +15,9 @@ The letters stand for Performant, Optimal, Idiomatic, Refined and Elegant. The n
 
 | Language | POIRE document | TOPS kit | Checked exemplars |
 |---|---|---|---|
-| Rust | [Rust-POIRE 0.2](rust/RUST-POIRE.md) | [Hedronite/rust-tops](https://github.com/Hedronite/rust-tops) | `poire/rust/` in the kit (pending) |
-| Go | [Go-POIRE 0.2](go/GO-POIRE.md) | [Hedronite/go-tops](https://github.com/Hedronite/go-tops) | `poire/go/` in the kit (pending) |
-| TypeScript | [sketch 0.1.0](drafts/0.1.0/ts-poire.md) | [Hedronite/web-tops](https://github.com/Hedronite/web-tops) | `poire/ts/` in the kit (planned) |
+| Rust | [Rust-POIRE 0.2](rust/RUST-POIRE.md) | [Hedronite/rust-tops](https://github.com/Hedronite/rust-tops) | `poire/rust/` in the kit ([rust-tops#73](https://github.com/Hedronite/rust-tops/pull/73)) |
+| Go | [Go-POIRE 0.2](go/GO-POIRE.md) | [Hedronite/go-tops](https://github.com/Hedronite/go-tops) | `poire/go/` in the kit ([go-tops#51](https://github.com/Hedronite/go-tops/pull/51)) |
+| TypeScript | [TS-POIRE 0.2](ts/TS-POIRE.md) | [Hedronite/web-tops](https://github.com/Hedronite/web-tops) | `poire/ts/` in the kit ([web-tops#148](https://github.com/Hedronite/web-tops/pull/148)) |
 | Gleam | [sketch 0.1.0](drafts/0.1.0/gleam-poire.md) | none yet: a Gleam-TOPS waits for Gleam code to gate | planned |
 
 Every 0.2 document has the same shape: diagnosis, prognosis, cure, then prevention and enforcement. Every code block in one is an excerpt from an exemplar crate or package that passes its kit's gate. Each counter-example a lint can see is held to that lint, so the build fails if the detector stops firing.
@@ -29,6 +29,7 @@ POIRE-TOPS.md          the frame
 assessments/           dated assessments
 rust/                  Rust-POIRE
 go/                    Go-POIRE
+ts/                    TS-POIRE
 drafts/0.1.0/          the first sketches, kept as filed
 ```
 
