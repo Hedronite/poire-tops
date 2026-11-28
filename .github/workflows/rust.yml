@@ -1,8 +1,9 @@
 # Rust-POIRE's exemplars, gated by Rust-TOPS. The job below is the kit's own
 # drop-in tops-gate job (config/drop-in/rust-tops.yml in Hedronite/rust-tops
-# at 76e60a2), with three changes: it runs from rust/exemplars, it installs
-# cargo-tops from that commit, and it drops the {SYSDEPS} placeholder the
-# crate does not need. The tool pins are the kit's.
+# at 76e60a2), with four changes: it installs cargo-tops from that commit; it
+# runs the gate on a copy of the crate in a repository of its own (see the
+# gate step); it asserts that mutation judged the crate; and it drops the
+# {SYSDEPS} placeholder the crate does not need. The tool pins are the kit's.
 name: rust
 
 on:
@@ -26,7 +27,7 @@ jobs:
   tops-gate:
     name: rust exemplars
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -72,5 +73,32 @@ jobs:
       # The installed tools are the pinned ones, at the tiers the gate runs.
       - working-directory: rust/exemplars
         run: cargo tops lock --verify --max-tier 1
-      - working-directory: rust/exemplars
-        run: cargo tops gate --max-tier 1 --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
+      # cargo-tops diffs from the repository root, so for a crate below it the
+      # mutation layer finds no mutant in the diff and passes having judged
+      # nothing (Rust-POIRE 0.2, §4.3). Until the kit fixes that, the gate runs
+      # on a copy of the crate in a repository of its own, whose base commit is
+      # empty: mutation then judges every line on every run.
+      - name: gate, from a repository of the crate's own
+        run: |
+          set -euo pipefail
+          crate="${RUNNER_TEMP}/poire-rust"
+          cp -R rust/exemplars "${crate}"
+          cd "${crate}"
+          git init -q
+          git -c user.name=gate -c user.email=gate@localhost commit -q --allow-empty -m base
+          git add -A
+          git -c user.name=gate -c user.email=gate@localhost commit -q -m crate
+          cargo tops gate --max-tier 1 --base HEAD~1
+      - name: mutation judged the crate
+        run: |
+          set -euo pipefail
+          jq -e '.layers[] | select(.id == "mutation") | .judged | (.caught + .missed + .timeouts + .unviable) > 0' \
+            "${RUNNER_TEMP}/poire-rust/target/rust-tops/report.json"
+      - name: upload the report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rust-tops-report
+          path: ${{ runner.temp }}/poire-rust/target/rust-tops/report.json
+          if-no-files-found: warn
+          retention-days: 14
