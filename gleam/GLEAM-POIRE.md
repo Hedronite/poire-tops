@@ -57,7 +57,7 @@ Every other language in the series keeps its exemplars in its TOPS kit, under `p
 
 The gate runs, on each push: `gleam format --check`; `gleam build --warnings-as-errors` on each target; `gleam test` on each target; the bench; a probe for `echo` (GL-19); and the lint proof.
 
-**The lint proof.** Gleam has no linter apart from its compiler, so the compiler is the detector to hold counter-examples to. `gleam/tools/lintproof.py` builds each fixture package on the targets its `proof.toml` names and requires exactly the diagnostics its markers name: `// want-below: <title>` for a warning on the next line, `// want-error-below: <title>` for an error, either with an optional target. A fixture that marks errors must fail to build with exactly those errors. One that marks none must build with exactly the marked warnings, and a file with no marker proves the compiler says nothing about it. The `silent` package is eighteen such files: each condition the compiler cannot see, held to that silence, so the day a compiler release starts reporting one, the proof fails and the catalog gets updated.
+**The lint proof.** Gleam has no linter apart from its compiler, so the compiler is the detector to hold counter-examples to. `gleam/tools/lintproof.py` builds each fixture package on the targets its `proof.toml` names and requires exactly the diagnostics its markers name: `// want-below: <title>` for a warning on the next line, `// want-error-below: <title>` for an error, either with an optional target. A fixture that marks errors must fail to build with exactly those errors. One that marks none must build with exactly the marked warnings, and a file with no marker proves the compiler says nothing about it. The `silent` package is seventeen such files: each condition the compiler cannot see, held to that silence, so the day a compiler release starts reporting one, the proof fails and the catalog gets updated.
 
 **Conventions.** A fenced code block is an excerpt, its file named above it. Inline code is vocabulary.
 
@@ -88,17 +88,19 @@ lint proof   6 packages, 0 failures
 
 The OTP tests crash processes on purpose (GL-01, GL-06), so their output carries Erlang crash reports. Those are the evidence, not failures.
 
+The gate ran the same steps on GitHub's `ubuntu-24.04` x86-64 runner, with the same results, and its bench kept both shapes: at 16,000 items `list.append` took 249,873 µs against 304 µs for the cure, and at a million chunks the flattened tree took 976,184 µs against 49,634 µs for `<>`.
+
 ### 0.4 What running the code found
 
-Every Gleam claim in the assessment was read, not run. Running them changed four findings and added three conditions:
+Every Gleam claim in the assessment was read, not run. Running them changed four findings and turned up three more:
 
 1. **The removed APIs are errors, not deprecation warnings.** The assessment (§3.4) said the compiler covers the sketch's stale-API failures with deprecation warnings. `gleam_stdlib` 1.2.0 deprecates nothing: `string_builder`, `iterator`, `result.then`, `io.debug`, `dynamic.field` and the rest are gone, and code that names them does not build (GL-11).
 2. **`echo` draws no warning.** The sketch and the assessment both had the compiler warn about leftover `echo`. It does not: `gleam build --warnings-as-errors` passes it, and only `gleam publish` refuses it (since 1.9). An application that is never published can ship it. The gate's probe stands in (GL-19).
 3. **A send to a name with no process panics.** The sketch said callers holding a named subject "never break" across a restart. `process.send` on a named subject runs `let assert Ok(pid) = named(name) as "Sending to unregistered name"`, so during the restart window the caller crashes (GL-06).
 4. **Small slices do not pin their parent.** The sketch warned against keeping "tiny sub-slices" of large packets. On OTP 29, a slice of 64 bytes or fewer is copied when it is matched; it is slices of 65 bytes and up that keep the whole packet alive (GL-23).
-5. **New: the targets decode JSON numbers differently.** `decode.int` rejects `2.0` on Erlang and accepts it on JavaScript, and `decode.float` does the reverse for `2` (GL-07).
-6. **New: `list.range` is also gone.** The exemplars' own first draft called it, and the build refused. It joins the removed-API list (GL-11).
-7. **New: `<>` in a fold is linear on the BEAM.** The sketch said string concatenation in a fold "copies buffers repeatedly". On the BEAM it does not, and a `StringTree` flattened back into a `String` is twenty-four times slower than the concatenation it replaced (GL-26).
+5. **A new condition: the targets decode JSON numbers differently.** `decode.int` rejects `2.0` on Erlang and accepts it on JavaScript, and `decode.float` does the reverse for `2` (GL-07).
+6. **`list.range` is also gone.** The exemplars' own first draft called it, and the build refused. It joins the removed-API list (GL-11).
+7. **`<>` in a fold is linear on the BEAM.** The sketch said string concatenation in a fold "copies buffers repeatedly". On the BEAM it does not, and a `StringTree` flattened back into a `String` is twenty-four times slower than the concatenation it replaced (GL-26).
 
 ## 1. Diagnosis
 
