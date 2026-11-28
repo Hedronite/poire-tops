@@ -23,6 +23,7 @@ env:
 
 jobs:
   exemplars:
+    name: ts exemplars
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
