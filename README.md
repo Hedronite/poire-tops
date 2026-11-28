@@ -16,7 +16,7 @@ The letters stand for Performant, Optimal, Idiomatic, Refined and Elegant. The n
 | Language | POIRE document | TOPS kit | Checked exemplars |
 |---|---|---|---|
 | Rust | [Rust-POIRE 0.2](rust/RUST-POIRE.md) | [Hedronite/rust-tops](https://github.com/Hedronite/rust-tops) | `poire/rust/` in the kit (pending) |
-| Go | [sketch 0.1.0](drafts/0.1.0/go-poire.md); 0.2 in progress | [Hedronite/go-tops](https://github.com/Hedronite/go-tops) | `poire/go/` in the kit (planned) |
+| Go | [Go-POIRE 0.2](go/GO-POIRE.md) | [Hedronite/go-tops](https://github.com/Hedronite/go-tops) | `poire/go/` in the kit (pending) |
 | TypeScript | [sketch 0.1.0](drafts/0.1.0/ts-poire.md) | [Hedronite/web-tops](https://github.com/Hedronite/web-tops) | `poire/ts/` in the kit (planned) |
 | Gleam | [sketch 0.1.0](drafts/0.1.0/gleam-poire.md) | none yet: a Gleam-TOPS waits for Gleam code to gate | planned |
 
@@ -28,6 +28,7 @@ Every 0.2 document has the same shape: diagnosis, prognosis, cure, then preventi
 POIRE-TOPS.md          the frame
 assessments/           dated assessments
 rust/                  Rust-POIRE
+go/                    Go-POIRE
 drafts/0.1.0/          the first sketches, kept as filed
 ```
 
