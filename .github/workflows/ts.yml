@@ -1,0 +1,61 @@
+# TS-POIRE's exemplars, gated by Web-TOPS. The kit is the gate and the owner of
+# its configuration. The exemplars link it (`link:../../../web-tops`), so it is
+# checked out beside this repository at a pinned commit: Web-TOPS ships its
+# ESLint entry points as TypeScript source, which Node will not type-strip
+# under node_modules, so an installed copy cannot run (TS-POIRE 0.2, §4.3).
+name: ts
+
+on:
+  pull_request:
+    paths: ["ts/exemplars/**", ".github/workflows/ts.yml"]
+  push:
+    branches: [main]
+    paths: ["ts/exemplars/**", ".github/workflows/ts.yml"]
+
+permissions:
+  contents: read
+
+env:
+  # Hedronite/web-tops at the head of PR #148, which carries the fixes that let
+  # a project in a subdirectory run mutation on its diff. Move to main once it
+  # merges.
+  WEB_TOPS_REV: ba7d4627a4cd88ad5a0ea4be1b762e1b852f373e
+
+jobs:
+  exemplars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: poire-tops
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hedronite/web-tops
+          ref: ${{ env.WEB_TOPS_REV }}
+          path: web-tops
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      # The kit's own install builds its ESLint plugin (its `prepare` script).
+      - run: bun install --frozen-lockfile
+        working-directory: web-tops
+      - run: bun install --frozen-lockfile
+        working-directory: poire-tops/ts/exemplars
+      - name: webtops gate
+        working-directory: poire-tops/ts/exemplars
+        run: bun node_modules/.bin/webtops gate --max-tier 1 --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
+      - name: upload the report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-tops-report
+          path: poire-tops/ts/exemplars/.web-tops/report.json
+          if-no-files-found: warn
+          retention-days: 14

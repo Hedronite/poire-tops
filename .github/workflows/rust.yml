@@ -1,0 +1,75 @@
+# Rust-POIRE's exemplars, gated by Rust-TOPS. The job below is the kit's own
+# drop-in tops-gate job (config/drop-in/rust-tops.yml in Hedronite/rust-tops
+# at 76e60a2), with three changes: it runs from rust/exemplars, it installs
+# cargo-tops from that commit, and it drops the {SYSDEPS} placeholder the
+# crate does not need. The tool pins are the kit's.
+name: rust
+
+on:
+  pull_request:
+    paths: ["rust/exemplars/**", ".github/workflows/rust.yml"]
+  push:
+    branches: [main]
+    paths: ["rust/exemplars/**", ".github/workflows/rust.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  tops-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 2026-10-16
+        with:
+          toolchain: 1.99.1
+      # The released cargo-tops 0.5.0 speaks protocol 1.4.0, and these exemplars
+      # declare 1.5.0, so the kit is installed from Hedronite/rust-tops at a
+      # pinned commit, as its README says to until a release ships 1.5.0.
+      - run: cargo +1.99.1 install --git https://github.com/Hedronite/rust-tops --rev 76e60a2a8a3714a09b40e3510e1b7c5228cb5ba9 cargo-tops --locked
+      - id: toolchain
+        working-directory: rust/exemplars
+        run: echo "channel=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 2026-10-16
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust/exemplars
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2.88.1
+        with:
+          tool: cargo-deny@0.18.9
+          fallback: none
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2.88.1
+        with:
+          tool: cargo-nextest@0.9.145
+          fallback: none
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2.88.1
+        with:
+          tool: cargo-llvm-cov@0.9.1
+          fallback: none
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2.88.1
+        with:
+          tool: cargo-crap@0.9.0
+          fallback: none
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2.88.1
+        with:
+          tool: cargo-mutants@27.1.0
+          fallback: none
+      # The installed tools are the pinned ones, at the tiers the gate runs.
+      - working-directory: rust/exemplars
+        run: cargo tops lock --verify --max-tier 1
+      - working-directory: rust/exemplars
+        run: cargo tops gate --max-tier 1 --base "origin/${{ github.base_ref || github.event.repository.default_branch }}"
